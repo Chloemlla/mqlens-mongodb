@@ -58,13 +58,13 @@ rand = "0.10"
 # built on rand 0.10 (3.x was rand 0.8, 4.x rand 0.9), so the two move together.
 fake = "5"
 base64 = "0.23"
-rust_xlsxwriter = "0.102.0"
+rust_xlsxwriter = "0.104.0"
 tempfile = "3.27.0"
 sha2 = "0.11.0"
 zip = "9.0.5"
 tar = "0.4.46"
 flate2 = "1.1.9"
-rmcp = { version = "=3.10.0", features = ["server", "transport-streamable-http-server"] }
+rmcp = { version = "=3.11.0", features = ["server", "transport-streamable-http-server"] }
 # Serves rmcp's `StreamableHttpService` (a plain `tower_service::Service`) on our
 # already-bound `TcpListener`. Minimal, no-default-features build: "http1" (we only
 # need HTTP/1.1 for a loopback MCP endpoint, no h2) + "tokio" (required to enable
