@@ -204,6 +204,12 @@ pub struct AppState {
     /// (#326 review).
     pub namespaces: Mutex<crate::namespace_guard::NamespaceLocks>,
     pub connection_meta: Mutex<HashMap<String, ConnectionMeta>>,
+    /// Saved profiles in use, as holder to profile id (#371). A connect in
+    /// flight holds its profile under a key of its own, then under its
+    /// connection id until `disconnect_db` — see `ProfileClaim`.
+    /// `connection_meta` cannot answer this: it lists a connection only once
+    /// the frontend has announced it, well after `connect_db` read the URI.
+    pub profile_claims: Mutex<HashMap<String, String>>,
     /// Embedded MCP server lifecycle + settings (#98 Task 1): enablement,
     /// bound port, bearer token, rolling call log, and the live server
     /// task's handle (`None` when disabled). See `mcp::McpControl` for the
@@ -255,7 +261,8 @@ impl AppState {
             tasks: Arc::new(Mutex::new(HashMap::new())),
             cancels: Arc::new(Mutex::new(HashMap::new())),
             ssh_tunnels: Mutex::new(HashMap::new()),
-            sys: Mutex::new(sysinfo::System::new()),
+            // Only fails on an OS sysinfo has no backend for, and MQLens ships on none.
+            sys: Mutex::new(sysinfo::System::new().expect("sysinfo supports this OS")),
             resource_pids: Mutex::new(Vec::new()),
             resource_tree_at: Mutex::new(Instant::now()),
             vault_key: Arc::new(Mutex::new(None)),
@@ -267,6 +274,7 @@ impl AppState {
             workspace_write_gen: Arc::new(AtomicU64::new(0)),
             namespaces: Mutex::new(Default::default()),
             connection_meta: Mutex::new(HashMap::new()),
+            profile_claims: Mutex::new(HashMap::new()),
             mcp: Arc::new(Mutex::new(mcp::McpControl::new())),
             audit: Arc::new(Mutex::new(None)),
             audit_degraded: Mutex::new(None),
