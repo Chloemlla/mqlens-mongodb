@@ -114,6 +114,8 @@ export async function dismissHoverCards(page: Page): Promise<void> {
 export async function pickStageOperator(page: Page, stage: Locator, operator: string): Promise<void> {
   await stage.getByRole('combobox', { name: /operator/i }).click();
   await page.getByRole('option', { name: new RegExp(`^\\${operator}\\s`) }).click();
+  // The pick hands focus to the stage's editor a moment later; a form filled before that types into the editor.
+  await expect(stage.locator('.monaco-editor.focused')).toBeVisible();
 }
 
 const sidebar = (page: Page) => page.getByRole('complementary');
@@ -143,4 +145,11 @@ export async function openInNewTab(page: Page, collection: string): Promise<void
 /** Bring a workspace tab to the front by its label. */
 export async function switchTab(page: Page, label: string): Promise<void> {
   await page.getByTestId('workspace-tab-strip').getByText(label).first().click();
+}
+
+/** Show one of the connection editor's tabs under Advanced, unfolding that first when it is folded. */
+export async function openFoldedTab(page: Page, name: string): Promise<void> {
+  const advanced = page.getByRole('button', { name: 'Advanced', exact: true });
+  if ((await advanced.getAttribute('aria-expanded')) === 'false') await advanced.click();
+  await page.getByRole('button', { name, exact: true }).click();
 }

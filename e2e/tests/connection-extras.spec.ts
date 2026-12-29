@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures';
 import { SAMPLE_SERVER } from '../harness/seed';
-import { callFrom } from '../helpers';
+import { callFrom, openFoldedTab } from '../helpers';
 
 const STAGING_URI = 'mongodb://staging.example:27017';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const editorTab = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 /** Quick Start → Connection Manager. */
 async function openManager(page: Page): Promise<void> {
@@ -15,6 +14,7 @@ async function openManager(page: Page): Promise<void> {
 
 async function newConnection(page: Page, name: string, host: string): Promise<void> {
   await button(page, 'New...').click();
+  await page.getByTestId('enter-manually').click();
   await page.getByLabel('Display Name').fill(name);
   await page.getByTestId('host-list').fill(host);
 }
@@ -36,12 +36,45 @@ test.describe('Connection editor checks', () => {
     }
   });
 
+  test('leads from a failed connection to the setting that fixes it', async ({ app, page }) => {
+    await app.open({ servers: { [STAGING_URI]: SAMPLE_SERVER }, dialog: { open: '/certs/ca.pem' } });
+    await openManager(page);
+    await newConnection(page, 'Staging', 'staging.example:27017');
+    const fail = async (error: string) => {
+      await app.failNext('connect_db', error);
+      await page.getByTestId('editor-connect-btn').click();
+      await expect(page.getByTestId('connect-error')).toBeVisible();
+    };
+
+    await fail('Authentication failed.');
+    await button(page, 'Edit credentials').click();
+    await expect(page.getByTestId('auth-method-select')).toBeFocused();
+
+    await fail('Connection refused (os error 111)');
+    await button(page, 'Edit server').click();
+    await expect(page.getByTestId('host-list')).toBeFocused();
+
+    await fail('unexpected end of file');
+    await button(page, 'Enable TLS').click();
+    await expect(page.locator('#tls-enable')).toBeChecked();
+
+    await fail('invalid peer certificate: UnknownIssuer');
+    await button(page, 'Use a CA file…').click();
+    await expect(page.locator('#tls-ca-file')).toHaveValue('/certs/ca.pem');
+
+    await fail('invalid peer certificate: UnknownIssuer');
+    await expect(page.getByTestId('connection-fixes')).toContainText('man-in-the-middle');
+    await button(page, 'Allow invalid certificates').click();
+    await expect(page.getByTestId('connect-error')).toBeHidden();
+    await expect(page.getByLabel('Allow invalid certificates')).toBeChecked();
+  });
+
   test('saves a proxy with the profile', async ({ app, page }) => {
     await app.open();
     await openManager(page);
     await newConnection(page, 'Behind a proxy', 'internal.example:27017');
 
-    await editorTab(page, 'Proxy').click();
+    await openFoldedTab(page, 'Proxy');
     await page.locator('#proxy-enable').check();
     await page.getByPlaceholder('proxy.internal').fill('proxy.corp.example');
     await page.getByPlaceholder('username').fill('relay');
@@ -86,6 +119,7 @@ test.describe('Connection editor checks', () => {
     await app.open();
     await openManager(page);
     await button(page, 'New...').click();
+    await page.getByTestId('enter-manually').click();
     await expect(page.getByRole('heading', { name: 'New Connection' })).toBeVisible();
 
     await page.keyboard.press('Escape');
@@ -125,6 +159,7 @@ test.describe('Connection Manager actions', () => {
     });
     await openManager(page);
     await button(page, 'New...').click();
+    await page.getByTestId('enter-manually').click();
 
     await page.getByTestId('import-uri-btn').click();
     await page.getByTestId('import-paste-manually').click();
